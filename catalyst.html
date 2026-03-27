@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Catalyst | Constellation Map</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Base Theme */
+        html {
+            margin: 0;
+            padding: 0;
+            background-color: #0c0a09;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: transparent;
+            color: #f5ebe6;
+            font-family: 'Montserrat', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        .bg-video {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            min-width: 100%;
+            min-height: 100%;
+            width: auto;
+            height: auto;
+            transform: translateX(-50%) translateY(-50%);
+            z-index: -2;
+            object-fit: cover;
+            filter: brightness(0.5) contrast(1.1) sepia(0.1);
+        }
+
+        .ambient-bg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, rgba(28, 22, 20, 0.2) 0%, rgba(12, 10, 9, 0.7) 100%);
+            z-index: -1;
+            pointer-events: none;
+        }
+
+        svg.network-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .line {
+            stroke: rgba(212, 115, 53, 0.3);
+            stroke-width: 1.5;
+            stroke-dasharray: 8;
+            transition: stroke 0.4s;
+        }
+
+        .map-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .node {
+            position: absolute;
+            width: 110px;
+            height: 110px;
+            background: rgba(28, 22, 20, 0.6);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color 0.4s, box-shadow 0.4s, background 0.4s;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
+            text-align: center;
+            padding: 10px;
+            box-sizing: border-box;
+            top: 50%;
+            left: 50%;
+        }
+
+        .node:hover,
+        .node.active {
+            transform: translate(-50%, -50%) scale(1.1);
+            border-color: #d47335;
+            box-shadow: 0 0 30px rgba(212, 115, 53, 0.4);
+            z-index: 10;
+            background: rgba(212, 115, 53, 0.15);
+        }
+
+        .node-title {
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #fdfafa;
+        }
+
+        .node-center {
+            width: 160px;
+            height: 160px;
+            background: radial-gradient(circle, rgba(212, 115, 53, 0.2) 0%, rgba(28, 22, 20, 0.95) 70%);
+            border: 2px solid rgba(212, 115, 53, 0.5);
+            box-shadow: 0 0 40px rgba(212, 115, 53, 0.25);
+            transform: translate(-50%, -50%);
+        }
+
+        .node-center:hover {
+            transform: translate(-50%, -50%) scale(1.05);
+            border-color: #f09f67;
+        }
+
+        .node-center .node-title {
+            font-size: 1.2rem;
+            color: #f09f67;
+            font-weight: 700;
+        }
+
+        .doc-panel {
+            position: fixed;
+            top: 0;
+            right: -600px;
+            width: 550px;
+            max-width: 100%;
+            height: 100vh;
+            background: rgba(28, 22, 20, 0.85);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border-left: 1px solid rgba(255, 255, 255, 0.05);
+            z-index: 100;
+            transition: right 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+            padding: 4rem 3rem;
+            box-sizing: border-box;
+            overflow-y: auto;
+            box-shadow: -10px 0 50px rgba(0, 0, 0, 0.6);
+        }
+
+        .doc-panel.open {
+            right: 0;
+        }
+
+        .close-btn {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            background: none;
+            border: none;
+            color: #a89b92;
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        .close-btn:hover {
+            color: #fff;
+        }
+
+        .doc-tag {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: #f09f67;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            display: inline-block;
+            border: 1px solid rgba(240, 159, 103, 0.3);
+            padding: 0.25rem 0.6rem;
+            border-radius: 4px;
+        }
+
+        .doc-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin: 0 0 1.5rem 0;
+            color: #fdfafa;
+            letter-spacing: -0.02em;
+        }
+
+        .doc-content {
+            color: #d1c7c0;
+            line-height: 1.8;
+            font-size: 1rem;
+            font-weight: 400;
+        }
+
+        .doc-content h4 {
+            color: #f5ebe6;
+            margin-top: 2rem;
+            font-size: 1.1rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 0.5rem;
+            font-weight: 600;
+        }
+
+        .doc-content ul {
+            padding-left: 1.2rem;
+            margin-top: 1rem;
+        }
+
+        .doc-content li {
+            margin-bottom: 0.6rem;
+        }
+
+        /* --- MOBILE RESPONSIVE QUERIES --- */
+        @media (max-width: 768px) {
+
+            /* Scale down nodes */
+            .node {
+                width: 85px;
+                height: 85px;
+                padding: 5px;
+            }
+
+            .node-title {
+                font-size: 0.6rem;
+            }
+
+            .node-center {
+                width: 120px;
+                height: 120px;
+            }
+
+            .node-center .node-title {
+                font-size: 1rem;
+            }
+
+            /* Slide panel takes up full screen */
+            .doc-panel {
+                width: 100vw;
+                right: -100vw;
+                padding: 3rem 1.5rem;
+            }
+
+            .doc-title {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <video class="bg-video" autoplay loop muted playsinline>
+        <source src="./bg-catalyst.mp4" type="video/mp4">
+    </video>
+
+    <div class="ambient-bg"></div>
+    <svg class="network-lines" id="network-canvas"></svg>
+
+    <div class="map-container" id="map-container">
+        <div class="node node-center" id="node-catalyst" onclick="openDoc('catalyst')"><span
+                class="node-title">Catalyst</span></div>
+        <div class="node" id="node-vidhai" onclick="openDoc('vidhai')"><span class="node-title">Vidhai</span></div>
+        <div class="node" id="node-gavanam" onclick="openDoc('gavanam')"><span class="node-title">Gavanam</span></div>
+        <div class="node" id="node-marabu" onclick="openDoc('marabu')"><span class="node-title">Marabu</span></div>
+        <div class="node" id="node-ainuruvar" onclick="openDoc('ainuruvar')"><span class="node-title">Ainuruvar</span>
+        </div>
+        <div class="node" id="node-sabhai" onclick="openDoc('sabhai')"><span class="node-title">Sabhai</span></div>
+    </div>
+
+    <div class="doc-panel" id="doc-panel">
+        <button class="close-btn" onclick="closeDoc()">✕</button>
+        <div class="doc-tag" id="doc-tag">Ecosystem Core</div>
+        <h2 class="doc-title" id="doc-title">Project Catalyst</h2>
+        <div class="doc-content" id="doc-content"></div>
+    </div>
+
+    <script>
+        const docs = {
+            catalyst: { tag: "The Ecosystem Core", title: "Project Catalyst", content: `<p>Project Catalyst is a multi-year, overarching architectural initiative designed to act as a direct catalyst for human wellbeing. It is the central nervous system connecting five distinct technological nodes.</p><p>The core philosophy is simple but profound: to spread love, light, and laughter across the world by engineering highly optimized, mathematically viable systems that solve hard physical and societal challenges.</p><h4>System Architecture</h4><ul><li><b>Data Ingestion:</b> Temporal trends and cultural heritage algorithms (Gavanam, Marabu).</li><li><b>Physical Execution:</b> Agricultural reasoning engines (Vidhai).</li><li><b>Distribution:</b> Decentralized infrastructure and commerce networks (Ainuruvar, Sabhai).</li></ul>` },
+            vidhai: { tag: "Node 01 • Live/Stealth", title: "Project Vidhai", content: `<p><em>Vidhai</em> (Tamil for "seed") is the first active node. It is a Google Cloud-native, multi-agent reasoning engine designed to parallel-process soil health metrics and economic yield without hallucination.</p><p>By bringing science-backed regeneration to the soil, Vidhai creates the physical foundation for the Catalyst ecosystem.</p><h4>Technical Documentation</h4><ul><li><b>Architecture:</b> Multi-Agent LLM Orchestration on GCP.</li><li><b>Unit Economics:</b> Strictly optimized to 5-pence per run.</li><li><b>Validation:</b> Awarded "Most Likely to Launch" jointly by UoB and Google.</li></ul>` },
+            gavanam: { tag: "Node 02 • Ongoing", title: "Project Gavanam", content: `<p><em>Gavanam</em> (Tamil for "attention") acts as the sensory network for the Catalyst ecosystem. It is a hyper-local temporal tracking architecture designed to gather highly specific, accurate data across regional demographics.</p><p>It maps emotional and statistical indicators over time. For example, it can track the trajectory of interest in regenerative agriculture across Tamil Nadu, allowing other Catalyst nodes to act on predictive sentiment.</p><h4>Core Operations</h4><ul><li>Temporal sentiment analysis mapping.</li><li>Hyper-local predictive data modeling.</li></ul>` },
+            marabu: { tag: "Node 03 • Ideation", title: "Project Marabu", content: `<p><em>Marabu</em> is the cultural anchor of the ecosystem. It is the infrastructure designed specifically to digitize, revive, and retain Tamil traditions and indigenous heritage.</p><p>By protecting ancient knowledge systems—particularly indigenous agricultural wisdom—Marabu feeds historical, proven data directly into the reasoning models of Project Vidhai and Project Sabhai.</p>` },
+            ainuruvar: { tag: "Node 04 • Ideation", title: "Project Ainuruvar", content: `<p><em>Ainuruvar</em> is the economic engine of the ecosystem. It is architected as a decentralized marketplace specifically built to empower Farmer Producer Organizations (FPOs) and localized village networks.</p><p>Once Project Vidhai optimizes the physical yield, Ainuruvar ensures the economic yield is distributed fairly, removing predatory middlemen and establishing a self-sustaining financial loop for rural communities.</p>` },
+            sabhai: { tag: "Node 05 • Ideation", title: "Project Sabhai", content: `<p><em>Sabhai</em> is the macro-infrastructure orchestrator. It takes the output of Vidhai, Marabu, and Ainuruvar and scales it into full-fledged, self-sufficient villages.</p><p>It is entirely focused on creating closed-loop, sustainable generation of Food, Water, and Energy. Sabhai is the final execution layer, turning the digital intelligence of Catalyst into physical, thriving human settlements.</p>` }
+        };
+
+        const svg = document.getElementById('network-canvas');
+        const peripheralNodeIds = ['vidhai', 'gavanam', 'marabu', 'ainuruvar', 'sabhai'];
+
+        const params = {
+            baseRadius: 300,
+            radiusWander: 40,
+            baseAngleSpeed: 0.001,
+            wanderSpeed: 0.02,
+        };
+
+        let nodeData = peripheralNodeIds.map((id, index) => {
+            const element = document.getElementById(`node-${id}`);
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('class', 'line');
+            line.id = `line-${id}`;
+            svg.appendChild(line);
+
+            return { id, element, line, angle: (index / peripheralNodeIds.length) * (2 * Math.PI), currentRadius: params.baseRadius, wanderX: 0, wanderY: 0 };
+        });
+
+        function animateLoop() {
+            const centerCX = window.innerWidth / 2;
+            const centerCY = window.innerHeight / 2;
+
+            // DYNAMIC RADIUS: If on mobile, shrink the radius so nodes stay on screen
+            const effectiveBaseRadius = window.innerWidth < 768 ? Math.min(window.innerWidth * 0.36, 180) : params.baseRadius;
+
+            nodeData.forEach(data => {
+                data.angle += params.baseAngleSpeed;
+                data.wanderX += (Math.random() - 0.5) * params.wanderSpeed;
+                data.wanderY += (Math.random() - 0.5) * params.wanderSpeed;
+
+                data.currentRadius = effectiveBaseRadius + (Math.sin(data.wanderX) * params.radiusWander);
+
+                let finalCX = centerCX + (Math.cos(data.angle) * data.currentRadius) + (Math.sin(data.wanderX) * 20);
+                let finalCY = centerCY + (Math.sin(data.angle) * data.currentRadius) + (Math.cos(data.wanderY) * 20);
+
+                data.element.style.transform = `translate(-50%, -50%) translate(${finalCX - centerCX}px, ${finalCY - centerCY}px)`;
+
+                data.line.setAttribute('x1', centerCX);
+                data.line.setAttribute('y1', centerCY);
+                data.line.setAttribute('x2', finalCX);
+                data.line.setAttribute('y2', finalCY);
+            });
+
+            requestAnimationFrame(animateLoop);
+        }
+        animateLoop();
+
+        function openDoc(nodeId) {
+            const data = docs[nodeId];
+            document.getElementById('doc-tag').innerText = data.tag;
+            document.getElementById('doc-title').innerHTML = data.title;
+            document.getElementById('doc-content').innerHTML = data.content;
+
+            document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+            document.getElementById('node-' + nodeId).classList.add('active');
+
+            document.querySelectorAll('.line').forEach(l => l.style.stroke = 'rgba(212, 115, 53, 0.3)');
+            if (nodeId !== 'catalyst') {
+                const activeLine = document.getElementById('line-' + nodeId);
+                activeLine.style.stroke = '#d47335';
+                activeLine.style.strokeWidth = '2';
+            }
+
+            document.getElementById('doc-panel').classList.add('open');
+        }
+
+        function closeDoc() {
+            document.getElementById('doc-panel').classList.remove('open');
+            document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+            document.querySelectorAll('.line').forEach(l => {
+                l.style.stroke = 'rgba(212, 115, 53, 0.3)';
+                l.style.strokeWidth = '1.5';
+            });
+        }
+    </script>
+</body>
+
+</html>
